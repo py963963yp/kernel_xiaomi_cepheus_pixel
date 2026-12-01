@@ -23,7 +23,16 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential clang dwarves flex libdw-dev libelf-dev libssl-dev lld llvm
+          sudo apt-get install -y bc bison build-essential clang cmake dwarves flex libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
+
+      - name: Build pahole with scalable per-CPU BTF handling
+        run: |
+          git clone --depth=1 --branch v1.30 https://github.com/acmel/dwarves.git dwarves
+          cmake -S dwarves -B dwarves/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build dwarves/build --parallel "$(nproc)"
+          sudo cmake --install dwarves/build
+          command -v pahole
+          pahole --version
 
       - name: Check out Android 16 common kernel
         run: |
