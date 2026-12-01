@@ -1,0 +1,54 @@
+name: Cepheus Android 16 kernel 6.12
+
+on:
+  push:
+    branches:
+      - "cepheus-android16-6.12"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - name: Check out Android 16 kernel 6.12 with Cepheus changes
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y bc bison build-essential clang cmake flex libbpf-dev libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
+
+      - name: Build pahole with scalable per-CPU BTF handling
+        run: |
+          git clone --depth=1 --branch v1.30 https://github.com/acmel/dwarves.git dwarves
+          cmake -S dwarves -B dwarves/build -DCMAKE_BUILD_TYPE=Release
+          cmake --build dwarves/build --parallel "$(nproc)"
+          sudo cmake --install dwarves/build
+          sudo ldconfig
+          command -v pahole
+          pahole --version
+
+      - name: Configure Android GKI for Cepheus
+        run: |
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
+          scripts/kconfig/merge_config.sh -m .config arch/arm64/configs/cepheus_gki.fragment
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
+
+      - name: Build kernel image and Cepheus DTB
+        run: |
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" \
+            Image qcom/sm8150-xiaomi-cepheus.dtb
+
+      - name: Publish build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cepheus-android16-6.12
+          if-no-files-found: error
+          path: |
+            arch/arm64/boot/Image
+            arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dtb
+            .config
