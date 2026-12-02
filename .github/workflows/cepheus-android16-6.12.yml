@@ -15,7 +15,7 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-24.04
-    timeout-minutes: 90
+    timeout-minutes: 120
     steps:
       - name: Check out Cepheus port files
         uses: actions/checkout@v4
@@ -23,7 +23,8 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential clang cmake dwarves flex libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
+          sudo apt-get install -y bc bison build-essential clang cmake dwarves flex kmod \
+            libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
 
       - name: Build pahole with scalable per-CPU BTF handling
         run: |
@@ -68,11 +69,66 @@ jobs:
           scripts/kconfig/merge_config.sh -m .config arch/arm64/configs/cepheus_gki.fragment
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
 
-      - name: Build kernel image and Cepheus DTB
+      - name: Build kernel image, Cepheus DTB and modules
         working-directory: common
         run: |
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" \
-            Image qcom/sm8150-xiaomi-cepheus.dtb
+            Image qcom/sm8150-xiaomi-cepheus.dtb modules
+
+      - name: Install, strip and package modules
+        run: |
+          set -euo pipefail
+          MODPATH="$GITHUB_WORKSPACE/out/modules"
+          rm -rf "$MODPATH"
+          make -C common ARCH=arm64 LLVM=1 LLVM_IAS=1 \
+            INSTALL_MOD_PATH="$MODPATH" INSTALL_MOD_STRIP=1 modules_install
+
+          MODDIR="$(find "$MODPATH/lib/modules" -mindepth 1 -maxdepth 1 -type d | head -n1)"
+          test -n "$MODDIR"
+          rm -f "$MODDIR/build" "$MODDIR/source"
+
+          python3 - "$MODDIR" <<'PY'
+          import os, sys
+
+          moddir = sys.argv[1]
+          depfile = os.path.join(moddir, "modules.dep")
+          deps = {}
+          with open(depfile) as f:
+              for line in f:
+                  line = line.strip()
+                  if not line or ":" not in line:
+                      continue
+                  mod, rest = line.split(":", 1)
+                  deps[mod.strip()] = [x for x in rest.split() if x]
+
+          state = {}
+          order = []
+
+          def visit(mod):
+              st = state.get(mod)
+              if st == 2:
+                  return
+              if st == 1:
+                  return
+              state[mod] = 1
+              for d in deps.get(mod, []):
+                  visit(d)
+              state[mod] = 2
+              if mod.endswith(".ko"):
+                  order.append(mod)
+
+          for m in sorted(deps):
+              visit(m)
+
+          with open(os.path.join(moddir, "modules.load"), "w") as f:
+              f.write("\n".join(order) + "\n")
+          print(f"modules.load: {len(order)} modules")
+          PY
+
+          KREL="$(make -C common -s ARCH=arm64 LLVM=1 LLVM_IAS=1 kernelrelease)"
+          echo "kernelrelease: $KREL"
+          echo "modules: $(find "$MODDIR" -name '*.ko' | wc -l)"
+          tar -C "$MODPATH/lib/modules" -czf "modules-${KREL}.tar.gz" "$KREL"
 
       - name: Publish build artifacts
         uses: actions/upload-artifact@v4
@@ -83,3 +139,4 @@ jobs:
             common/arch/arm64/boot/Image
             common/arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dtb
             common/.config
+            modules-*.tar.gz
