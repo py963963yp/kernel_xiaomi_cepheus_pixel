@@ -1,5 +1,5 @@
-# Xiaomi Mi 9 HyperOS 4 kernel CI target
+# Xiaomi Mi 9 (cepheus): HyperOS 4 / Android 17 kernel bring-up
 
-This CI branch keeps the existing Android 16 / Linux 6.12 repository tree and builds the Cepheus device tree and GKI configuration against Google's `android17-6.18` common kernel branch in a temporary checkout. This is an experimental kernel build target, not an official Xiaomi Mi 9 HyperOS 4 release.
+This branch is based on Google's Android common `android17-6.18` kernel source. The root tree is Linux 6.18.39. It includes the initial Cepheus SM8150 device tree and a GKI config fragment, with a GitHub Actions workflow that builds the arm64 `Image` and Cepheus DTB.
 
-A successful build only proves that the generic kernel image and device tree compile. Boot image integration, Xiaomi vendor modules and proprietary display, touch, camera, and audio support still require separate porting and device testing.
+This is an unofficial community kernel bring-up, not an official Xiaomi Mi 9 HyperOS 4 release. A successful build confirms compilation only. Boot-image integration, vendor modules, display, touchscreen, camera, audio, SELinux policy, and on-device testing still need to be completed.
