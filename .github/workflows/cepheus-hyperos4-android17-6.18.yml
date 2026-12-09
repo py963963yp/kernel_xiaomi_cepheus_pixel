@@ -5,9 +5,15 @@ on:
     branches:
       - "ci/cepheus-hyperos4-android17-6.18"
   workflow_dispatch:
+    inputs:
+      publish_source:
+        description: Publish the tested Android 17 kernel as a root-source branch
+        type: boolean
+        required: true
+        default: false
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
@@ -60,3 +66,25 @@ jobs:
             common/arch/arm64/boot/Image
             common/arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dtb
             common/.config
+
+      - name: Publish Android 17 kernel as a root-source branch
+        if: github.event_name == 'workflow_dispatch' && inputs.publish_source
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          make -C common ARCH=arm64 LLVM=1 LLVM_IAS=1 mrproper
+          staging="$RUNNER_TEMP/cepheus-android17-source"
+          mkdir -p "$staging"
+          rsync -a --delete --exclude=.git common/ "$staging/"
+          mkdir -p "$staging/.github/workflows"
+          cp .github/workflows/cepheus-hyperos4-kernel.yml "$staging/.github/workflows/"
+          cp CEPHEUS-HYPEROS4-ANDROID17-6.18-CI.md "$staging/"
+          cd "$staging"
+          git init -b cepheus-hyperos4-android17-6.18
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git add -f .github/workflows/cepheus-hyperos4-kernel.yml
+          git commit -m "Import Android 17 Linux 6.18 kernel with Cepheus support"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -c pack.window=0 -c pack.compression=1 push origin HEAD:refs/heads/cepheus-hyperos4-android17-6.18
