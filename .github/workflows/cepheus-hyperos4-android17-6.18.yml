@@ -11,6 +11,11 @@ on:
         type: boolean
         required: true
         default: false
+      publish_only:
+        description: Publish the Android 17 root-source branch without rebuilding
+        type: boolean
+        required: true
+        default: false
 
 permissions:
   contents: write
@@ -24,6 +29,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Install host build dependencies
+        if: inputs.publish_only != true
         run: |
           sudo apt-get update
           sudo apt-get install -y bc bison build-essential clang cmake flex libbpf-dev libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
@@ -32,6 +38,7 @@ jobs:
         run: git clone --depth=1 --branch android17-6.18 https://android.googlesource.com/kernel/common.git common
 
       - name: Build pahole with scalable per-CPU BTF handling
+        if: inputs.publish_only != true
         run: |
           git clone --depth=1 --branch v1.30 https://github.com/acmel/dwarves.git dwarves
           cmake -S dwarves -B dwarves/build -DCMAKE_BUILD_TYPE=Release
@@ -47,6 +54,7 @@ jobs:
           sed -i '/sm8150-mtp.dtb/a dtb-$(CONFIG_ARCH_QCOM) += sm8150-xiaomi-cepheus.dtb' common/arch/arm64/boot/dts/qcom/Makefile
 
       - name: Configure Android 17 GKI for Cepheus
+        if: inputs.publish_only != true
         working-directory: common
         run: |
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 gki_defconfig
@@ -54,10 +62,12 @@ jobs:
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
 
       - name: Build kernel image and Cepheus DTB
+        if: inputs.publish_only != true
         working-directory: common
         run: make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image qcom/sm8150-xiaomi-cepheus.dtb
 
       - name: Publish build artifacts
+        if: inputs.publish_only != true
         uses: actions/upload-artifact@v4
         with:
           name: cepheus-hyperos4-android17-6.18
@@ -68,7 +78,7 @@ jobs:
             common/.config
 
       - name: Publish Android 17 kernel as a root-source branch
-        if: github.event_name == 'workflow_dispatch' && inputs.publish_source
+        if: github.event_name == 'workflow_dispatch' && (inputs.publish_source || inputs.publish_only)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
