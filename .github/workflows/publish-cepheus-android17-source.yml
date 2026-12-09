@@ -1,0 +1,42 @@
+name: Publish Cepheus Android 17 kernel source
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out Cepheus device files
+        uses: actions/checkout@v4
+
+      - name: Check out Android 17 kernel 6.18
+        run: git clone --depth=1 --branch android17-6.18 https://android.googlesource.com/kernel/common.git common
+
+      - name: Assemble root-source branch
+        run: |
+          cp arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dts common/arch/arm64/boot/dts/qcom/
+          cp arch/arm64/configs/cepheus_gki.fragment common/arch/arm64/configs/
+          grep -q 'sm8150-xiaomi-cepheus.dtb' common/arch/arm64/boot/dts/qcom/Makefile || \
+            sed -i '/sm8150-mtp.dtb/a dtb-$(CONFIG_ARCH_QCOM) += sm8150-xiaomi-cepheus.dtb' common/arch/arm64/boot/dts/qcom/Makefile
+          mkdir -p common/.github/workflows
+          cp .github/workflows/cepheus-hyperos4-kernel.yml common/.github/workflows/
+          cp CEPHEUS-HYPEROS4-ANDROID17-6.18-CI.md common/
+          staging="$RUNNER_TEMP/cepheus-android17-source"
+          mkdir -p "$staging"
+          rsync -a --delete --exclude=.git common/ "$staging/"
+          cd "$staging"
+          git init -b cepheus-hyperos4-android17-6.18
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git add -f .github/workflows/cepheus-hyperos4-kernel.yml
+          git commit -m "Import Android 17 Linux 6.18 kernel with Cepheus support"
+          git remote add origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          git -c pack.window=0 -c pack.compression=1 push origin HEAD:refs/heads/cepheus-hyperos4-android17-6.18
+        env:
+          GH_TOKEN: ${{ github.token }}
