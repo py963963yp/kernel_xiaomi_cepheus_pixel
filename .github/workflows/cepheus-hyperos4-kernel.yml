@@ -20,7 +20,7 @@ jobs:
       - name: Install host build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison build-essential clang cmake flex libbpf-dev libdw-dev libelf-dev libssl-dev lld llvm zlib1g-dev
+          sudo apt-get install -y bc bison build-essential clang cmake flex libbpf-dev libdw-dev libelf-dev libssl-dev lld llvm zip zlib1g-dev
 
       - name: Build pahole with scalable per-CPU BTF handling
         run: |
@@ -38,7 +38,22 @@ jobs:
           make ARCH=arm64 LLVM=1 LLVM_IAS=1 olddefconfig
 
       - name: Build kernel image and Cepheus DTB
-        run: make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image qcom/sm8150-xiaomi-cepheus.dtb
+        run: |
+          make ARCH=arm64 LLVM=1 LLVM_IAS=1 -j"$(nproc)" \
+            Image.gz qcom/sm8150-xiaomi-cepheus.dtb
+          cat arch/arm64/boot/Image.gz \
+            arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dtb \
+            > arch/arm64/boot/Image.gz-dtb
+
+      - name: Package AnyKernel3 boot test zip
+        run: |
+          git clone --depth=1 https://github.com/osm0sis/AnyKernel3.git anykernel
+          mkdir -p package/META-INF package/tools
+          cp -a anykernel/META-INF/. package/META-INF/
+          cp -a anykernel/tools/. package/tools/
+          cp packaging/cepheus-anykernel.sh package/anykernel.sh
+          cp arch/arm64/boot/Image.gz-dtb package/Image.gz-dtb
+          (cd package && zip -qr ../cepheus-hyperos4-android17-6.18-anykernel.zip .)
 
       - name: Publish build artifacts
         uses: actions/upload-artifact@v4
@@ -47,5 +62,7 @@ jobs:
           if-no-files-found: error
           path: |
             arch/arm64/boot/Image
+            arch/arm64/boot/Image.gz-dtb
             arch/arm64/boot/dts/qcom/sm8150-xiaomi-cepheus.dtb
             .config
+            cepheus-hyperos4-android17-6.18-anykernel.zip
