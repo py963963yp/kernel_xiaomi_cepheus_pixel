@@ -35,8 +35,8 @@
 	model = "Xiaomi Mi 9";
 	compatible = "xiaomi,cepheus", "qcom,sm8150";
 	chassis-type = "handset";
-	/* Qualcomm bootloader IDs: SM8150 v1 and Xiaomi Mi 9 board 37. */
-	qcom,msm-id = <339 65536>;
+	/* Qualcomm bootloader IDs: SM8150 v2 and Xiaomi Mi 9 board 37. */
+	qcom,msm-id = <339 131072>;
 	qcom,board-id = <37 0>;
 
 	aliases {
