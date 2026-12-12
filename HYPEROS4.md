@@ -4,7 +4,8 @@
 for the existing Cepheus 4.14 kernel. It keeps the board and hardware choices
 from `cepheus_defconfig`, while enabling the Android interfaces observed in the
 HyperOS 4 kernel configuration: PSI, Android Low Memory Killer, SELinux audit
-support, Xiaomi Touch Feature, and the Qualcomm MSM performance driver.
+support, Xiaomi Touch Feature, the Qualcomm MSM performance driver, and kernel
+module loading with symbol version checks.
 
 Build with the repository's existing script by selecting the profile:
 
