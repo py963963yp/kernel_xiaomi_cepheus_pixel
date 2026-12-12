@@ -1115,11 +1115,33 @@ ssize_t LZ4_arm64_decompress_safe(const void *source,
 	return __LZ4_decompress_generic(source, dest, srcPtr, dstPtr, inputSize, outputSize, decode_full_block, noDict, (BYTE *)dest, NULL, 0);
 }
 
+ssize_t LZ4_armv8_decompress_safe_partial(const void *source,
+					  void *dest,
+					  size_t inputSize,
+					  size_t outputSize,
+					  bool dip)
+{
+	return LZ4_arm64_decompress_safe_partial(source, dest, inputSize,
+						 outputSize, dip);
+}
+
+ssize_t LZ4_armv8_decompress_safe(const void *source,
+				  void *dest,
+				  size_t inputSize,
+				  size_t outputSize,
+				  bool dip)
+{
+	return LZ4_arm64_decompress_safe(source, dest, inputSize, outputSize,
+					 dip);
+}
+
 #ifndef STATIC
 EXPORT_SYMBOL(LZ4_decompress_safe);
 EXPORT_SYMBOL(LZ4_decompress_safe_partial);
 EXPORT_SYMBOL(LZ4_setStreamDecode);
 EXPORT_SYMBOL(LZ4_decompress_safe_continue);
+EXPORT_SYMBOL(LZ4_arm64_decompress_safe);
+EXPORT_SYMBOL(LZ4_arm64_decompress_safe_partial);
 EXPORT_SYMBOL(LZ4_armv8_decompress_safe);
 EXPORT_SYMBOL(LZ4_armv8_decompress_safe_partial);
 
