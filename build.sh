@@ -13,7 +13,7 @@ export CLANG_PATH=~/jose/pixelos/prebuilts/clang/host/linux-x86/clang-r530567/bi
 export PATH=${CLANG_PATH}:${PATH}
 export CROSS_COMPILE=${CLANG_PATH}/aarch64-linux-gnu-
 export CROSS_COMPILE_ARM32=${CLANG_PATH}/arm-linux-gnueabi-
-DEFCONFIG="cepheus_defconfig"
+DEFCONFIG="${DEFCONFIG:-cepheus_defconfig}"
 
 # Kernel Details
 VER=""

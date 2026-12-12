@@ -1,0 +1,60 @@
+name: Cepheus HyperOS 4 kernel 4.14
+
+on:
+  push:
+    branches:
+      - "ci/hyperos4"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - name: Check out Cepheus kernel
+        uses: actions/checkout@v4
+
+      - name: Install host build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            bc bison build-essential flex gcc-aarch64-linux-gnu \
+            gcc-arm-linux-gnueabi libelf-dev libncurses-dev libssl-dev \
+            python3 zlib1g-dev
+
+      - name: Install Android Clang r530567
+        run: |
+          mkdir -p "$RUNNER_TEMP/android-clang"
+          curl --fail --location --retry 3 \
+            https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r530567.tar.gz \
+            | tar -xz -C "$RUNNER_TEMP/android-clang"
+          echo "$RUNNER_TEMP/android-clang/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/android-clang/bin/clang" --version
+
+      - name: Configure HyperOS 4 profile
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          make O=out LLVM=1 LLVM_IAS=1 cepheus_hyperos4_defconfig
+
+      - name: Build kernel image
+        run: |
+          export ARCH=arm64
+          export CROSS_COMPILE=aarch64-linux-gnu-
+          export CROSS_COMPILE_ARM32=arm-linux-gnueabi-
+          make O=out LLVM=1 LLVM_IAS=1 -j"$(nproc)" Image.gz-dtb
+
+      - name: Publish build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: cepheus-hyperos4-4.14-${{ github.sha }}
+          if-no-files-found: error
+          path: |
+            out/.config
+            out/arch/arm64/boot/Image.gz-dtb
+            out/System.map
+            out/vmlinux
